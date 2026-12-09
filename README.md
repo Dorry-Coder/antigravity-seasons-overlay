@@ -36,25 +36,33 @@
 
 ## 快速使用
 
-### 下载代码
 ```bash
 git clone https://github.com/Dorry-Coder/antigravity-seasons-overlay.git
 ```
 
-### Windows 使用方式
-1. **直接启动**：双击 **`启动四季特效.bat`**（首次自动调用系统自带 `csc.exe` 本地编译生成 `dist\agy-seasons-overlay.exe` 并运行，避免 SmartScreen 拦截）。
-2. **随 AGY 自动启停（可选）**：双击 **`绑定AGY快捷方式.bat`**（自动备份桌面 / 开始菜单 / 任务栏的原版快捷方式，兼容 OneDrive 桌面与自定义安装路径）；想还原时双击 **`恢复原版AGY快捷方式.bat`** 即可。
+### Windows
+- **直接启动**：双击 **`windows\start.bat`**（首次会自动本地编译 `windows\dist\agy-seasons-overlay.exe` 并运行，避免 SmartScreen 拦截）。
+- **一站式管理**：双击 **`windows\manage.bat`** 可交互选择：启动、绑定 AGY 快捷方式（兼容 OneDrive 桌面与自定义安装路径，自动备份原版）、恢复原版快捷方式、停止、重新编译自检。
+- **命令行用法**：
+  ```powershell
+  .\windows\manage.ps1 start     # 启动（缺失自动编译）
+  .\windows\manage.ps1 bind      # 绑定桌面/开始菜单/任务栏快捷方式
+  .\windows\manage.ps1 restore   # 还原原版快捷方式
+  .\windows\manage.ps1 stop      # 停止运行
+  .\windows\manage.ps1 test      # 编译并运行自检与离屏渲染
+  ```
 
-### macOS 使用方式
-1. **直接启动**：在终端运行：
-   ```bash
-   cd antigravity-seasons-overlay
-   chmod +x macos/*.sh
-   ./macos/start.sh
-   ```
-   *(首次运行会自动用 `swiftc` 编译生成 `macos/dist/AntigravitySeasonsOverlay.app` 并启动；若提示未装 `swiftc`，按提示运行 `xcode-select --install` 即可。)*
-2. **随 AGY 自动启停（可选）**：运行 `./macos/install_launcher.sh`，会在 `~/Applications/` 下生成带原版图标的 **`Antigravity (四季特效).app`**（不改动 `/Applications/Antigravity.app` 本体与苹果签名）；卸载运行 `./macos/uninstall_launcher.sh`。
-3. **关闭特效**：运行 `./macos/stop.sh`，或在菜单栏右键点击「退出」。
+### macOS
+```bash
+cd antigravity-seasons-overlay
+chmod +x macos/manage.sh
+
+./macos/manage.sh start      # 启动（首次自动用 swiftc 编译生成 .app）
+./macos/manage.sh install    # 创建 ~/Applications/Antigravity (四季特效).app（保留原版图标，不破坏签名）
+./macos/manage.sh uninstall  # 卸载伴侣启动器
+./macos/manage.sh stop       # 停止运行
+./macos/manage.sh test       # 编译并运行自检与离屏渲染
+```
 
 ---
 
@@ -62,14 +70,7 @@ git clone https://github.com/Dorry-Coder/antigravity-seasons-overlay.git
 
 运行后会在 Windows 右下角系统托盘 / macOS 右上角菜单栏显示对应季节的小图标：
 - **左键单击**：快速轮换四季（冬日飘雪 → 春日落樱 → 夏夜萤火 → 秋日落叶）。
-- **右键菜单**：
-  - 切换四季 / 随当前月份自动（默认）
-  - 调整粒子密度（稀疏 34 / 适中 64 / 纷飞 108）
-  - 调整柔和透明度（55% / 75% / 95%）
-  - 切换覆盖范围（仅主会话区 / 整个 AGY 窗口 / 整个屏幕）
-  - 开关冬雪底部柔霜、开关「随 AGY 关闭而自动退出」
-  - 「5 秒后锁定当前前景窗口/应用」（适配自定义窗口）
-  - 暂停 / 恢复 / 退出
+- **右键菜单**：切换四季 / 随月份自动（默认）、调整粒子密度（稀疏 34 / 适中 64 / 纷飞 108）、调整透明度（55% / 75% / 95%）、切换覆盖范围（仅主会话区 / 整个 AGY 窗口 / 整个屏幕）、开关冬雪底部柔霜、开关「随 AGY 关闭而自动退出」、5 秒锁定自定义应用、暂停 / 退出。
 
 配置保存位置：
 - Windows：`%LOCALAPPDATA%\AgySeasonsOverlay\config.json`
@@ -80,14 +81,33 @@ git clone https://github.com/Dorry-Coder/antigravity-seasons-overlay.git
 ## 项目结构
 
 ```text
-├── src/                        # Windows 版 C# WPF 源码
-├── macos/                      # macOS 版原生 Swift AppKit + CoreGraphics 源码与脚本
+├── windows/
+│   ├── src/
+│   │   ├── Config.cs           # 配置持久化与默认值归一化
+│   │   ├── Win32.cs            # P/Invoke、DPI、Z-Order 窗口层级追踪
+│   │   ├── SeasonAssets.cs     # 冻结 WPF 矢量造型与渐变画笔工厂
+│   │   ├── ParticleEngine.cs   # 粒子物理步进、缩放重分布与渲染
+│   │   ├── OverlayWindow.cs    # 透明穿透窗口与快速路径追踪
+│   │   ├── TrayController.cs   # 系统托盘图标与中文右键菜单
+│   │   ├── Diagnostics.cs      # 自检与离屏渲染测试
+│   │   └── Program.cs          # 程序入口与 --launch-agy 启动器
+│   ├── manage.ps1              # Windows 统一管理脚本
+│   ├── start.bat               # 一键启动
+│   └── manage.bat              # 交互式管理工具
+├── macos/
+│   ├── src/
+│   │   ├── Config.swift
+│   │   ├── WindowTracker.swift
+│   │   ├── SeasonAssets.swift
+│   │   ├── ParticleEngine.swift
+│   │   ├── OverlayWindow.swift
+│   │   ├── StatusBarController.swift
+│   │   ├── Diagnostics.swift
+│   │   └── main.swift
+│   └── manage.sh               # macOS 统一管理脚本
 ├── assets/preview/             # 四季预览截图
-├── .github/workflows/ci.yml    # Windows & macOS 双平台自动化编译与自检 CI
-├── build.ps1 / 一键编译.bat
-├── 启动四季特效.bat / 停止四季特效.bat
-├── 绑定AGY快捷方式.bat / 恢复原版AGY快捷方式.bat
-└── LICENSE
+├── .github/workflows/ci.yml    # Windows & macOS 双平台 CI
+├── .gitattributes / .gitignore / LICENSE
 ```
 
 ---

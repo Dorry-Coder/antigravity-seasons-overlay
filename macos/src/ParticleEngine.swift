@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import Foundation
 
@@ -21,152 +20,12 @@ struct Particle {
 final class ParticleEngine {
     private(set) var particles: [Particle] = []
     private(set) var activeSeason: String = "winter"
+    private let assets = SeasonAssets()
+
     private var targetCount: Int = 64
     private var masterOpacity: Double = 0.75
     private var bottomFrost: Bool = true
     private var globalTime: Double = 0.0
-
-    private let colorSpace = CGColorSpaceCreateDeviceRGB()
-
-    // Winter Snow resources
-    private let snowCrystalPath: CGPath
-    private let snowStarPath: CGPath
-    private let snowCrystalStrokeColor: CGColor
-    private let snowStarStrokeColor: CGColor
-    private let snowCrystalFillGradient: CGGradient
-    private let snowAuraGradient: CGGradient
-    private let snowDropGradients: [CGGradient]
-    private let snowDustColor: CGColor
-    private let frostBandGradient: CGGradient
-
-    // Spring Sakura resources
-    private let sakuraPathA: CGPath
-    private let sakuraPathB: CGPath
-    private let sakuraGradients: [CGGradient]
-    private let sakuraEdgeColor: CGColor
-    private let sakuraMoteGradient: CGGradient
-
-    // Summer Firefly resources
-    private let fireflyHaloGradients: [CGGradient]
-    private let fireflyCoreGradient: CGGradient
-
-    // Autumn Leaf resources
-    private let mapleLeafPath: CGPath
-    private let ginkgoLeafPath: CGPath
-    private let leafGradients: [CGGradient]
-    private let leafEdgeColor: CGColor
-
-    init() {
-        // --- Winter Snow ---
-        snowCrystalPath = ParticleEngine.buildDendriticSnowflakePath(radius: 8.5)
-        snowStarPath = ParticleEngine.buildStarburstSnowflakePath(radius: 7.2)
-
-        snowCrystalStrokeColor = ParticleEngine.rgba(245, 252, 255, 228)
-        snowStarStrokeColor = ParticleEngine.rgba(255, 255, 255, 120)
-
-        snowCrystalFillGradient = ParticleEngine.makeRadialGradient(
-            space: colorSpace,
-            stops: [
-                (0.0, ParticleEngine.rgba(255, 255, 255, 245)),
-                (0.48, ParticleEngine.rgba(220, 242, 255, 200)),
-                (1.0, ParticleEngine.rgba(184, 224, 255, 120))
-            ]
-        )
-
-        snowAuraGradient = ParticleEngine.makeRadialGradient(
-            space: colorSpace,
-            stops: [
-                (0.0, ParticleEngine.rgba(232, 246, 255, 110)),
-                (0.48, ParticleEngine.rgba(200, 232, 255, 45)),
-                (1.0, ParticleEngine.rgba(200, 232, 255, 0))
-            ]
-        )
-
-        snowDropGradients = [
-            ParticleEngine.makeRadialGradient(
-                space: colorSpace,
-                stops: [
-                    (0.0, ParticleEngine.rgba(255, 255, 255, 245)),
-                    (0.50, ParticleEngine.rgba(234, 248, 255, 215)),
-                    (0.78, ParticleEngine.rgba(196, 228, 255, 64)),
-                    (1.0, ParticleEngine.rgba(196, 228, 255, 0))
-                ]
-            ),
-            ParticleEngine.makeRadialGradient(
-                space: colorSpace,
-                stops: [
-                    (0.0, ParticleEngine.rgba(245, 250, 255, 225)),
-                    (0.50, ParticleEngine.rgba(214, 238, 255, 180)),
-                    (0.78, ParticleEngine.rgba(184, 222, 252, 45)),
-                    (1.0, ParticleEngine.rgba(184, 222, 252, 0))
-                ]
-            )
-        ]
-
-        snowDustColor = ParticleEngine.rgba(242, 250, 255, 220)
-        frostBandGradient = ParticleEngine.makeLinearGradient(
-            space: colorSpace,
-            c1: ParticleEngine.rgba(228, 244, 255, 0),
-            c2: ParticleEngine.rgba(228, 244, 255, 22)
-        )
-
-        // --- Spring Sakura ---
-        sakuraPathA = ParticleEngine.buildSakuraPathA()
-        sakuraPathB = ParticleEngine.buildSakuraPathB()
-        sakuraGradients = [
-            ParticleEngine.makeLinearGradient(space: colorSpace, c1: ParticleEngine.rgba(255, 236, 244, 238), c2: ParticleEngine.rgba(255, 178, 208, 210)),
-            ParticleEngine.makeLinearGradient(space: colorSpace, c1: ParticleEngine.rgba(255, 246, 250, 235), c2: ParticleEngine.rgba(255, 198, 222, 204)),
-            ParticleEngine.makeLinearGradient(space: colorSpace, c1: ParticleEngine.rgba(255, 214, 230, 228), c2: ParticleEngine.rgba(238, 146, 182, 196))
-        ]
-        sakuraEdgeColor = ParticleEngine.rgba(255, 247, 250, 80)
-        sakuraMoteGradient = ParticleEngine.makeRadialGradient(
-            space: colorSpace,
-            stops: [
-                (0.0, ParticleEngine.rgba(255, 240, 248, 235)),
-                (0.48, ParticleEngine.rgba(255, 192, 218, 140)),
-                (1.0, ParticleEngine.rgba(255, 192, 218, 0))
-            ]
-        )
-
-        // --- Summer Fireflies ---
-        fireflyHaloGradients = [
-            ParticleEngine.makeRadialGradient(
-                space: colorSpace,
-                stops: [
-                    (0.0, ParticleEngine.rgba(224, 255, 145, 170)),
-                    (0.48, ParticleEngine.rgba(186, 255, 108, 80)),
-                    (1.0, ParticleEngine.rgba(160, 255, 85, 0))
-                ]
-            ),
-            ParticleEngine.makeRadialGradient(
-                space: colorSpace,
-                stops: [
-                    (0.0, ParticleEngine.rgba(255, 230, 130, 170)),
-                    (0.48, ParticleEngine.rgba(255, 204, 90, 80)),
-                    (1.0, ParticleEngine.rgba(255, 184, 58, 0))
-                ]
-            )
-        ]
-        fireflyCoreGradient = ParticleEngine.makeRadialGradient(
-            space: colorSpace,
-            stops: [
-                (0.0, ParticleEngine.rgba(255, 255, 244, 255)),
-                (0.48, ParticleEngine.rgba(255, 248, 200, 224)),
-                (1.0, ParticleEngine.rgba(255, 232, 144, 0))
-            ]
-        )
-
-        // --- Autumn Leaves ---
-        mapleLeafPath = ParticleEngine.buildMapleLeafPath()
-        ginkgoLeafPath = ParticleEngine.buildGinkgoLeafPath()
-        leafGradients = [
-            ParticleEngine.makeLinearGradient(space: colorSpace, c1: ParticleEngine.rgba(238, 92, 62, 232), c2: ParticleEngine.rgba(178, 44, 36, 204)),
-            ParticleEngine.makeLinearGradient(space: colorSpace, c1: ParticleEngine.rgba(248, 152, 68, 232), c2: ParticleEngine.rgba(208, 96, 32, 204)),
-            ParticleEngine.makeLinearGradient(space: colorSpace, c1: ParticleEngine.rgba(248, 204, 74, 232), c2: ParticleEngine.rgba(216, 152, 30, 204)),
-            ParticleEngine.makeLinearGradient(space: colorSpace, c1: ParticleEngine.rgba(212, 104, 58, 224), c2: ParticleEngine.rgba(144, 56, 32, 196))
-        ]
-        leafEdgeColor = ParticleEngine.rgba(255, 232, 196, 64)
-    }
 
     func configure(season: String, count: Int, opacity: Double, bottomFrost: Bool, bounds: CGSize) {
         let seasonChanged = activeSeason.caseInsensitiveCompare(season) != .orderedSame
@@ -245,7 +104,7 @@ final class ParticleEngine {
                 p.vx = (Double.random(in: 0..<1) - 0.35) * 14.0
                 p.vy = Double.random(in: 18.0...38.0) * depth
                 p.flutterSpeed = Double.random(in: 0.9...2.0)
-                p.colorIdx = Int.random(in: 0..<snowDropGradients.count)
+                p.colorIdx = Int.random(in: 0..<assets.snowDropGradients.count)
                 p.baseAlpha = min(1.0, 0.55 + depth * 0.32)
             } else {
                 p.shapeKind = 3
@@ -264,7 +123,7 @@ final class ParticleEngine {
                 p.vy = Double.random(in: 22.0...42.0) * depth
                 p.angularVel = Double.random(in: -32.5...32.5)
                 p.flutterSpeed = Double.random(in: 1.8...3.3)
-                p.colorIdx = Int.random(in: 0..<sakuraGradients.count)
+                p.colorIdx = Int.random(in: 0..<assets.sakuraGradients.count)
                 p.baseAlpha = min(1.0, 0.58 + depth * 0.30)
             } else {
                 p.shapeKind = 2
@@ -281,7 +140,7 @@ final class ParticleEngine {
             p.vx = Double.random(in: -8.0...8.0)
             p.vy = -Double.random(in: 6.0...18.0)
             p.flutterSpeed = Double.random(in: 0.95...2.25)
-            p.colorIdx = Int.random(in: 0..<fireflyHaloGradients.count)
+            p.colorIdx = Int.random(in: 0..<assets.fireflyHaloGradients.count)
             p.baseAlpha = Double.random(in: 0.72...0.96)
         } else {
             p.shapeKind = Double.random(in: 0..<1) < 0.62 ? 0 : 1
@@ -290,7 +149,7 @@ final class ParticleEngine {
             p.vy = Double.random(in: 22.0...44.0) * depth
             p.angularVel = Double.random(in: -27.5...27.5)
             p.flutterSpeed = Double.random(in: 1.35...2.55)
-            p.colorIdx = p.shapeKind == 1 ? 2 : Int.random(in: 0..<leafGradients.count)
+            p.colorIdx = p.shapeKind == 1 ? 2 : Int.random(in: 0..<assets.leafGradients.count)
             p.baseAlpha = min(1.0, 0.60 + depth * 0.28)
         }
 
@@ -355,7 +214,7 @@ final class ParticleEngine {
             ctx.setAlpha(CGFloat(masterOpacity))
             ctx.clip(to: CGRect(x: 0, y: h - bandH, width: w, height: bandH))
             ctx.drawLinearGradient(
-                frostBandGradient,
+                assets.frostBandGradient,
                 start: CGPoint(x: 0, y: h - bandH),
                 end: CGPoint(x: 0, y: h),
                 options: []
@@ -372,9 +231,9 @@ final class ParticleEngine {
                     ctx.translateBy(x: CGFloat(p.x), y: CGFloat(p.y))
                     ctx.rotate(by: CGFloat(p.angle * Double.pi / 180.0))
                     ctx.scaleBy(x: CGFloat(p.size), y: CGFloat(p.size))
-                    ctx.drawRadialGradient(snowAuraGradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 9.5, options: [])
-                    ctx.addPath(snowCrystalPath)
-                    ctx.setStrokeColor(snowCrystalStrokeColor)
+                    ctx.drawRadialGradient(assets.snowAuraGradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 9.5, options: [])
+                    ctx.addPath(assets.snowCrystalPath)
+                    ctx.setStrokeColor(assets.snowCrystalStrokeColor)
                     ctx.setLineWidth(0.95)
                     ctx.setLineCap(.round)
                     ctx.setLineJoin(.round)
@@ -387,14 +246,14 @@ final class ParticleEngine {
                     ctx.translateBy(x: CGFloat(p.x), y: CGFloat(p.y))
                     ctx.rotate(by: CGFloat(p.angle * Double.pi / 180.0))
                     ctx.scaleBy(x: CGFloat(p.size), y: CGFloat(p.size))
-                    ctx.drawRadialGradient(snowAuraGradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 8.2, options: [])
+                    ctx.drawRadialGradient(assets.snowAuraGradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 8.2, options: [])
                     ctx.saveGState()
-                    ctx.addPath(snowStarPath)
+                    ctx.addPath(assets.snowStarPath)
                     ctx.clip()
-                    ctx.drawRadialGradient(snowCrystalFillGradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 7.4, options: [])
+                    ctx.drawRadialGradient(assets.snowCrystalFillGradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 7.4, options: [])
                     ctx.restoreGState()
-                    ctx.addPath(snowStarPath)
-                    ctx.setStrokeColor(snowStarStrokeColor)
+                    ctx.addPath(assets.snowStarPath)
+                    ctx.setStrokeColor(assets.snowStarStrokeColor)
                     ctx.setLineWidth(0.45)
                     ctx.setLineJoin(.round)
                     ctx.strokePath()
@@ -403,13 +262,13 @@ final class ParticleEngine {
                     ctx.saveGState()
                     ctx.setAlpha(CGFloat(p.baseAlpha * masterOpacity))
                     let center = CGPoint(x: p.x, y: p.y)
-                    ctx.drawRadialGradient(snowDropGradients[p.colorIdx], startCenter: center, startRadius: 0, endCenter: center, endRadius: CGFloat(p.size), options: [])
+                    ctx.drawRadialGradient(assets.snowDropGradients[p.colorIdx], startCenter: center, startRadius: 0, endCenter: center, endRadius: CGFloat(p.size), options: [])
                     ctx.restoreGState()
                 } else {
                     let twinkle = 0.55 + 0.45 * sin(p.phase * 2.1)
                     ctx.saveGState()
                     ctx.setAlpha(CGFloat(p.baseAlpha * twinkle * masterOpacity))
-                    ctx.setFillColor(snowDustColor)
+                    ctx.setFillColor(assets.snowDustColor)
                     ctx.fillEllipse(in: CGRect(x: p.x - p.size, y: p.y - p.size, width: p.size * 2, height: p.size * 2))
                     ctx.restoreGState()
                 }
@@ -422,20 +281,20 @@ final class ParticleEngine {
                 ctx.saveGState()
                 ctx.setAlpha(CGFloat(alpha * 0.28))
                 let t1 = CGPoint(x: p.x - p.vx * 0.14, y: p.y - p.vy * 0.14)
-                ctx.drawRadialGradient(fireflyCoreGradient, startCenter: t1, startRadius: 0, endCenter: t1, endRadius: coreR * 0.85, options: [])
+                ctx.drawRadialGradient(assets.fireflyCoreGradient, startCenter: t1, startRadius: 0, endCenter: t1, endRadius: coreR * 0.85, options: [])
                 ctx.restoreGState()
 
                 ctx.saveGState()
                 ctx.setAlpha(CGFloat(alpha * 0.14))
                 let t2 = CGPoint(x: p.x - p.vx * 0.28, y: p.y - p.vy * 0.28)
-                ctx.drawRadialGradient(fireflyCoreGradient, startCenter: t2, startRadius: 0, endCenter: t2, endRadius: coreR * 0.65, options: [])
+                ctx.drawRadialGradient(assets.fireflyCoreGradient, startCenter: t2, startRadius: 0, endCenter: t2, endRadius: coreR * 0.65, options: [])
                 ctx.restoreGState()
 
                 ctx.saveGState()
                 ctx.setAlpha(CGFloat(alpha))
                 let center = CGPoint(x: p.x, y: p.y)
-                ctx.drawRadialGradient(fireflyHaloGradients[p.colorIdx], startCenter: center, startRadius: 0, endCenter: center, endRadius: haloR, options: [])
-                ctx.drawRadialGradient(fireflyCoreGradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: coreR, options: [])
+                ctx.drawRadialGradient(assets.fireflyHaloGradients[p.colorIdx], startCenter: center, startRadius: 0, endCenter: center, endRadius: haloR, options: [])
+                ctx.drawRadialGradient(assets.fireflyCoreGradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: coreR, options: [])
                 ctx.restoreGState()
             } else if activeSeason == "spring" {
                 if p.shapeKind == 2 {
@@ -443,241 +302,52 @@ final class ParticleEngine {
                     ctx.saveGState()
                     ctx.setAlpha(CGFloat(p.baseAlpha * twinkle * masterOpacity))
                     let center = CGPoint(x: p.x, y: p.y)
-                    ctx.drawRadialGradient(sakuraMoteGradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: CGFloat(p.size * 1.5), options: [])
+                    ctx.drawRadialGradient(assets.sakuraMoteGradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: CGFloat(p.size * 1.5), options: [])
                     ctx.restoreGState()
                 } else {
                     let flutterScaleY = 0.40 + 0.60 * abs(cos(p.phase * 1.15))
-                    let path = p.shapeKind == 1 ? sakuraPathB : sakuraPathA
-                    let box = path.boundingBoxOfPath
-                    ctx.saveGState()
-                    ctx.setAlpha(CGFloat(p.baseAlpha * masterOpacity))
-                    ctx.translateBy(x: CGFloat(p.x), y: CGFloat(p.y))
-                    ctx.rotate(by: CGFloat(p.angle * Double.pi / 180.0))
-                    ctx.scaleBy(x: CGFloat(p.size), y: CGFloat(p.size * flutterScaleY))
-
-                    ctx.saveGState()
-                    ctx.addPath(path)
-                    ctx.clip()
-                    ctx.drawLinearGradient(
-                        sakuraGradients[p.colorIdx],
-                        start: CGPoint(x: box.minX, y: box.minY),
-                        end: CGPoint(x: box.maxX, y: box.maxY),
-                        options: []
-                    )
-                    ctx.restoreGState()
-
-                    ctx.addPath(path)
-                    ctx.setStrokeColor(sakuraEdgeColor)
-                    ctx.setLineWidth(0.55)
-                    ctx.strokePath()
-                    ctx.restoreGState()
+                    let path = p.shapeKind == 1 ? assets.sakuraPathB : assets.sakuraPathA
+                    drawGradientShape(in: ctx, p: p, path: path, gradient: assets.sakuraGradients[p.colorIdx], edgeColor: assets.sakuraEdgeColor, edgeWidth: 0.55, scaleY: p.size * flutterScaleY)
                 }
             } else {
                 let flutterScaleY = 0.52 + 0.48 * abs(cos(p.phase))
-                let path = p.shapeKind == 1 ? ginkgoLeafPath : mapleLeafPath
-                let box = path.boundingBoxOfPath
-                ctx.saveGState()
-                ctx.setAlpha(CGFloat(p.baseAlpha * masterOpacity))
-                ctx.translateBy(x: CGFloat(p.x), y: CGFloat(p.y))
-                ctx.rotate(by: CGFloat(p.angle * Double.pi / 180.0))
-                ctx.scaleBy(x: CGFloat(p.size), y: CGFloat(p.size * flutterScaleY))
-
-                ctx.saveGState()
-                ctx.addPath(path)
-                ctx.clip()
-                ctx.drawLinearGradient(
-                    leafGradients[p.colorIdx],
-                    start: CGPoint(x: box.minX, y: box.minY),
-                    end: CGPoint(x: box.maxX, y: box.maxY),
-                    options: []
-                )
-                ctx.restoreGState()
-
-                ctx.addPath(path)
-                ctx.setStrokeColor(leafEdgeColor)
-                ctx.setLineWidth(0.5)
-                ctx.strokePath()
-                ctx.restoreGState()
+                let path = p.shapeKind == 1 ? assets.ginkgoLeafPath : assets.mapleLeafPath
+                drawGradientShape(in: ctx, p: p, path: path, gradient: assets.leafGradients[p.colorIdx], edgeColor: assets.leafEdgeColor, edgeWidth: 0.5, scaleY: p.size * flutterScaleY)
             }
         }
     }
 
-    static func renderPreviewPng(season: String, outUrl: URL, width: Int, height: Int) throws {
-        guard let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil,
-            pixelsWide: width,
-            pixelsHigh: height,
-            bitsPerSample: 8,
-            samplesPerPixel: 4,
-            hasAlpha: true,
-            isPlanar: false,
-            colorSpaceName: .deviceRGB,
-            bytesPerRow: 0,
-            bitsPerPixel: 0
-        ) else {
-            throw NSError(domain: "AgySeasonsOverlay", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to allocate NSBitmapImageRep"])
-        }
+    private func drawGradientShape(
+        in ctx: CGContext,
+        p: Particle,
+        path: CGPath,
+        gradient: CGGradient,
+        edgeColor: CGColor,
+        edgeWidth: CGFloat,
+        scaleY: Double
+    ) {
+        let box = path.boundingBoxOfPath
+        ctx.saveGState()
+        ctx.setAlpha(CGFloat(p.baseAlpha * masterOpacity))
+        ctx.translateBy(x: CGFloat(p.x), y: CGFloat(p.y))
+        ctx.rotate(by: CGFloat(p.angle * Double.pi / 180.0))
+        ctx.scaleBy(x: CGFloat(p.size), y: CGFloat(scaleY))
 
-        let size = CGSize(width: width, height: height)
-        let engine = ParticleEngine()
-        engine.configure(season: season, count: 64, opacity: 0.85, bottomFrost: true, bounds: size)
-        for _ in 0..<45 {
-            engine.step(dt: 0.033, size: size)
-        }
+        ctx.saveGState()
+        ctx.addPath(path)
+        ctx.clip()
+        ctx.drawLinearGradient(
+            gradient,
+            start: CGPoint(x: box.minX, y: box.minY),
+            end: CGPoint(x: box.maxX, y: box.maxY),
+            options: []
+        )
+        ctx.restoreGState()
 
-        guard let nsCtx = NSGraphicsContext(bitmapImageRep: rep) else {
-            throw NSError(domain: "AgySeasonsOverlay", code: 2, userInfo: [NSLocalizedDescriptionKey: "Failed to create NSGraphicsContext"])
-        }
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = nsCtx
-        let ctx = nsCtx.cgContext
-
-        // Flip to top-left origin to match SeasonView
-        ctx.translateBy(x: 0, y: CGFloat(height))
-        ctx.scaleBy(x: 1, y: -1)
-
-        let bgGrad = makeLinearGradient(space: CGColorSpaceCreateDeviceRGB(), c1: rgba(18, 21, 31, 255), c2: rgba(12, 14, 22, 255))
-        ctx.drawLinearGradient(bgGrad, start: .zero, end: CGPoint(x: 0, y: CGFloat(height)), options: [])
-
-        ctx.setFillColor(rgba(255, 255, 255, 38))
-        let b1 = CGPath(roundedRect: CGRect(x: 36, y: 44, width: Double(width) * 0.52, height: 52), cornerWidth: 12, cornerHeight: 12, transform: nil)
-        let b2 = CGPath(roundedRect: CGRect(x: 36, y: 114, width: Double(width) * 0.70, height: 82), cornerWidth: 12, cornerHeight: 12, transform: nil)
-        ctx.addPath(b1)
-        ctx.addPath(b2)
-        ctx.fillPath()
-
-        engine.render(in: ctx, size: size)
-        NSGraphicsContext.restoreGraphicsState()
-
-        guard let pngData = rep.representation(using: .png, properties: [:]) else {
-            throw NSError(domain: "AgySeasonsOverlay", code: 3, userInfo: [NSLocalizedDescriptionKey: "PNG encoding failed"])
-        }
-        let dir = outUrl.deletingLastPathComponent()
-        if !FileManager.default.fileExists(atPath: dir.path) {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        }
-        try pngData.write(to: outUrl, options: .atomic)
-    }
-
-    // MARK: - Path & Gradient Helpers
-
-    private static func rgba(_ r: UInt8, _ g: UInt8, _ b: UInt8, _ a: UInt8) -> CGColor {
-        return CGColor(
-            colorSpace: CGColorSpaceCreateDeviceRGB(),
-            components: [CGFloat(r) / 255.0, CGFloat(g) / 255.0, CGFloat(b) / 255.0, CGFloat(a) / 255.0]
-        )!
-    }
-
-    private static func makeRadialGradient(space: CGColorSpace, stops: [(CGFloat, CGColor)]) -> CGGradient {
-        let colors = stops.map { $0.1 } as CFArray
-        var locs = stops.map { $0.0 }
-        return CGGradient(colorsSpace: space, colors: colors, locations: &locs)!
-    }
-
-    private static func makeLinearGradient(space: CGColorSpace, c1: CGColor, c2: CGColor) -> CGGradient {
-        var locs: [CGFloat] = [0.0, 1.0]
-        return CGGradient(colorsSpace: space, colors: [c1, c2] as CFArray, locations: &locs)!
-    }
-
-    private static func buildDendriticSnowflakePath(radius: Double) -> CGPath {
-        let p = CGMutablePath()
-        for k in 0..<6 {
-            let a = Double(k) * Double.pi / 3.0
-            let c = cos(a)
-            let s = sin(a)
-            p.move(to: .zero)
-            p.addLine(to: CGPoint(x: c * radius, y: s * radius))
-
-            let stations = [0.46, 0.74]
-            let twigLens = [radius * 0.34, radius * 0.24]
-            for idx in 0..<stations.count {
-                let bx = c * (radius * stations[idx])
-                let by = s * (radius * stations[idx])
-                let a1 = a + Double.pi * 0.28
-                let a2 = a - Double.pi * 0.28
-                p.move(to: CGPoint(x: bx, y: by))
-                p.addLine(to: CGPoint(x: bx + cos(a1) * twigLens[idx], y: by + sin(a1) * twigLens[idx]))
-                p.move(to: CGPoint(x: bx, y: by))
-                p.addLine(to: CGPoint(x: bx + cos(a2) * twigLens[idx], y: by + sin(a2) * twigLens[idx]))
-            }
-        }
-        let hexR = radius * 0.24
-        p.move(to: CGPoint(x: hexR, y: 0))
-        for k in 1..<6 {
-            let a = Double(k) * Double.pi / 3.0
-            p.addLine(to: CGPoint(x: cos(a) * hexR, y: sin(a) * hexR))
-        }
-        p.closeSubpath()
-        return p
-    }
-
-    private static func buildStarburstSnowflakePath(radius: Double) -> CGPath {
-        let p = CGMutablePath()
-        let innerR = radius * 0.22
-        p.move(to: CGPoint(x: radius, y: 0))
-        for i in 1..<12 {
-            let a = Double(i) * Double.pi / 6.0
-            let r = (i % 2 == 0) ? radius : innerR
-            p.addLine(to: CGPoint(x: cos(a) * r, y: sin(a) * r))
-        }
-        p.closeSubpath()
-        return p
-    }
-
-    private static func buildSakuraPathA() -> CGPath {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: -5.8, y: 0.2))
-        p.addCurve(to: CGPoint(x: 6.0, y: -1.6), control1: CGPoint(x: -3.6, y: -4.6), control2: CGPoint(x: 2.2, y: -4.8))
-        p.addLine(to: CGPoint(x: 3.8, y: 0.0))
-        p.addLine(to: CGPoint(x: 6.0, y: 1.6))
-        p.addCurve(to: CGPoint(x: -5.8, y: 0.2), control1: CGPoint(x: 2.2, y: 4.8), control2: CGPoint(x: -3.6, y: 4.6))
-        p.closeSubpath()
-        return p
-    }
-
-    private static func buildSakuraPathB() -> CGPath {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: -5.5, y: 0.4))
-        p.addCurve(to: CGPoint(x: 5.6, y: -0.6), control1: CGPoint(x: -2.2, y: -3.2), control2: CGPoint(x: 3.0, y: -3.0))
-        p.addLine(to: CGPoint(x: 4.0, y: 0.3))
-        p.addCurve(to: CGPoint(x: -5.5, y: 0.4), control1: CGPoint(x: 2.0, y: 2.4), control2: CGPoint(x: -2.6, y: 2.5))
-        p.closeSubpath()
-        return p
-    }
-
-    private static func buildMapleLeafPath() -> CGPath {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: 0.0, y: 7.6))
-        p.addLine(to: CGPoint(x: 0.6, y: 4.4))
-        p.addLine(to: CGPoint(x: 4.6, y: 5.0))
-        p.addLine(to: CGPoint(x: 3.8, y: 2.2))
-        p.addLine(to: CGPoint(x: 7.4, y: 0.2))
-        p.addLine(to: CGPoint(x: 4.4, y: -1.2))
-        p.addLine(to: CGPoint(x: 5.6, y: -4.4))
-        p.addLine(to: CGPoint(x: 2.2, y: -3.4))
-        p.addLine(to: CGPoint(x: 0.0, y: -7.8))
-        p.addLine(to: CGPoint(x: -2.2, y: -3.4))
-        p.addLine(to: CGPoint(x: -5.6, y: -4.4))
-        p.addLine(to: CGPoint(x: -4.4, y: -1.2))
-        p.addLine(to: CGPoint(x: -7.4, y: 0.2))
-        p.addLine(to: CGPoint(x: -3.8, y: 2.2))
-        p.addLine(to: CGPoint(x: -4.6, y: 5.0))
-        p.addLine(to: CGPoint(x: -0.6, y: 4.4))
-        p.closeSubpath()
-        return p
-    }
-
-    private static func buildGinkgoLeafPath() -> CGPath {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: 0.0, y: 6.2))
-        p.addLine(to: CGPoint(x: 0.5, y: 2.8))
-        p.addCurve(to: CGPoint(x: 5.8, y: -4.6), control1: CGPoint(x: 3.8, y: 1.4), control2: CGPoint(x: 6.6, y: -1.8))
-        p.addCurve(to: CGPoint(x: 0.3, y: -3.2), control1: CGPoint(x: 3.6, y: -6.2), control2: CGPoint(x: 1.2, y: -5.6))
-        p.addLine(to: CGPoint(x: 0.0, y: -4.4))
-        p.addLine(to: CGPoint(x: -0.3, y: -3.2))
-        p.addCurve(to: CGPoint(x: -5.8, y: -4.6), control1: CGPoint(x: -1.2, y: -5.6), control2: CGPoint(x: -3.6, y: -6.2))
-        p.addCurve(to: CGPoint(x: -0.5, y: 2.8), control1: CGPoint(x: -6.6, y: -1.8), control2: CGPoint(x: -3.8, y: 1.4))
-        p.closeSubpath()
-        return p
+        ctx.addPath(path)
+        ctx.setStrokeColor(edgeColor)
+        ctx.setLineWidth(edgeWidth)
+        ctx.strokePath()
+        ctx.restoreGState()
     }
 }

@@ -1,6 +1,8 @@
+windows/backup_shortcuts/
+windows/dist/
+macos/dist/
 backup_shortcuts/
 dist/
-macos/dist/
 *.log
 *.tmp
 .vs/

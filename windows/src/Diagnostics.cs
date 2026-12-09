@@ -1,134 +1,21 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Text;
-using System.Threading;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace AgySeasonsOverlay
 {
-    public static class Program
+    internal static class Diagnostics
     {
-        [STAThread]
-        public static int Main(string[] args)
-        {
-            Win32.EnableDpiAwareness();
-
-            string selfTestLog = GetArgValue(args, "--self-test=");
-            if (!string.IsNullOrEmpty(selfTestLog))
-            {
-                return RunSelfTest(selfTestLog);
-            }
-
-            string smokeDir = GetArgValue(args, "--render-smoke=");
-            if (!string.IsNullOrEmpty(smokeDir))
-            {
-                return RunRenderSmoke(smokeDir);
-            }
-
-            string launchAgyPath = GetArgValue(args, "--launch-agy=");
-            bool launchedWithAgy = !string.IsNullOrEmpty(launchAgyPath);
-            if (launchedWithAgy)
-            {
-                if (!File.Exists(launchAgyPath))
-                {
-                    string fallback = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        @"Programs\antigravity\Antigravity.exe");
-                    if (File.Exists(fallback)) launchAgyPath = fallback;
-                }
-
-                if (File.Exists(launchAgyPath))
-                {
-                    try
-                    {
-                        string extraArgs = CollectExtraArgs(args);
-                        ProcessStartInfo psi = new ProcessStartInfo();
-                        psi.FileName = launchAgyPath;
-                        psi.WorkingDirectory = Path.GetDirectoryName(launchAgyPath);
-                        psi.UseShellExecute = true;
-                        if (!string.IsNullOrEmpty(extraArgs)) psi.Arguments = extraArgs;
-                        using (Process started = Process.Start(psi))
-                        {
-                            // Dispose managed Process wrapper handle immediately
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show("启动 Antigravity 失败: " + ex.Message, "AGY 四季特效", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    }
-                }
-                else
-                {
-                    MessageBox.Show("未找到 Antigravity.exe:\n" + launchAgyPath, "AGY 四季特效", MessageBoxButton.OK, MessageBoxImage.Warning);
-                }
-            }
-
-            bool silentStartup = launchedWithAgy;
-
-            bool createdNew;
-            using (Mutex mutex = new Mutex(true, "Local\\AgySeasonsOverlaySingleInstance", out createdNew))
-            {
-                if (!createdNew)
-                {
-                    return 0;
-                }
-
-                string configPath = AppConfig.GetDefaultPath();
-                AppConfig config = AppConfig.Load(configPath);
-                config.Save(configPath);
-
-                Application app = new Application();
-                app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-
-                OverlayWindow overlay = new OverlayWindow(config, launchedWithAgy);
-                using (TrayController tray = new TrayController(config, configPath, overlay, silentStartup))
-                {
-                    overlay.StartTracking();
-                    app.Run();
-                }
-            }
-            return 0;
-        }
-
-        private static string CollectExtraArgs(string[] args)
-        {
-            if (args == null || args.Length == 0) return "";
-            List<string> passthrough = new List<string>();
-            for (int i = 0; i < args.Length; i++)
-            {
-                string a = args[i];
-                if (string.IsNullOrEmpty(a)) continue;
-                if (a.StartsWith("--launch-agy=", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-                passthrough.Add(a.Contains(" ") ? ("\"" + a + "\"") : a);
-            }
-            return string.Join(" ", passthrough.ToArray());
-        }
-
-        private static string GetArgValue(string[] args, string prefix)
-        {
-            if (args == null) return null;
-            for (int i = 0; i < args.Length; i++)
-            {
-                if (args[i] != null && args[i].StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                {
-                    return args[i].Substring(prefix.Length).Trim('"');
-                }
-            }
-            return null;
-        }
-
-        private static int RunSelfTest(string logPath)
+        public static int RunSelfTest(string logPath)
         {
             List<string> lines = new List<string>();
             string tempFile = Path.Combine(Path.GetTempPath(), "agy-seasons-test-" + Guid.NewGuid().ToString("N") + ".json");
             try
             {
-                // 1. Default, Normalize & Config save/load round-trip
                 AppConfig defCfg = new AppConfig();
                 if (defCfg.Season != "auto" || defCfg.Density != "high" || !defCfg.AutoExitWithAgy)
                 {
@@ -164,7 +51,6 @@ namespace AgySeasonsOverlay
                 }
                 lines.Add("[PASS] AppConfig defaults, Normalize (auto/high) & Save/Load round-trip");
 
-                // 2. Particle simulation across all 4 seasons + auto at full high density
                 int testCount = defCfg.GetParticleCount();
                 string[] seasons = new string[] { "winter", "spring", "summer", "autumn", "auto" };
                 for (int s = 0; s < seasons.Length; s++)
@@ -192,12 +78,10 @@ namespace AgySeasonsOverlay
                     lines.Add(string.Format("[PASS] Particle simulation: {0} -> {1} ({2} particles, 30 frames)", seasons[s], resolved, testCount));
                 }
 
-                // 3. Win32 window search interop sanity check
                 TargetWindowInfo dummy;
-                bool found = Win32.FindTargetWindow("", Process.GetCurrentProcess().Id, out dummy);
+                bool found = Win32.FindTargetWindow("", System.Diagnostics.Process.GetCurrentProcess().Id, out dummy);
                 lines.Add("[PASS] Win32.FindTargetWindow executed without exception (found=" + found + ")");
 
-                // 4. OverlayWindow StartTracking verification
                 OverlayWindow testOverlay = new OverlayWindow(new AppConfig(), false);
                 testOverlay.StartTracking();
                 if (!testOverlay.IsTrackingStarted || testOverlay.TrackTickCount < 1)
@@ -235,7 +119,7 @@ namespace AgySeasonsOverlay
             }
         }
 
-        private static int RunRenderSmoke(string outDir)
+        public static int RunRenderSmoke(string outDir)
         {
             try
             {
@@ -245,7 +129,7 @@ namespace AgySeasonsOverlay
                 for (int i = 0; i < seasons.Length; i++)
                 {
                     string outPng = Path.Combine(outDir, seasons[i] + ".png");
-                    SeasonCanvas.RenderPreviewPng(seasons[i], outPng, 720, 440);
+                    RenderPreviewPng(seasons[i], outPng, 720, 440);
                     long bytes = new FileInfo(outPng).Length;
                     log.Add(string.Format("[PASS] Rendered {0}.png ({1} bytes)", seasons[i], bytes));
                 }
@@ -260,6 +144,50 @@ namespace AgySeasonsOverlay
                 }
                 catch { }
                 return 1;
+            }
+        }
+
+        public static void RenderPreviewPng(string season, string outPngPath, int width, int height)
+        {
+            SeasonCanvas canvas = new SeasonCanvas();
+            canvas.Configure(season, 64, 0.85, true);
+            canvas.Measure(new Size(width, height));
+            canvas.Arrange(new Rect(0, 0, width, height));
+            for (int f = 0; f < 45; f++)
+            {
+                canvas.Step(0.033, width, height);
+            }
+
+            DrawingVisual dv = new DrawingVisual();
+            using (DrawingContext dc = dv.RenderOpen())
+            {
+                LinearGradientBrush bg = new LinearGradientBrush(
+                    Color.FromRgb(18, 21, 31),
+                    Color.FromRgb(12, 14, 22),
+                    new Point(0, 0),
+                    new Point(0, 1));
+                dc.DrawRectangle(bg, null, new Rect(0, 0, width, height));
+
+                SolidColorBrush bubble = new SolidColorBrush(Color.FromArgb(38, 255, 255, 255));
+                dc.DrawRoundedRectangle(bubble, null, new Rect(36, 44, width * 0.52, 52), 12, 12);
+                dc.DrawRoundedRectangle(bubble, null, new Rect(36, 114, width * 0.70, 82), 12, 12);
+            }
+
+            RenderTargetBitmap rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            rtb.Render(canvas);
+
+            string dir = Path.GetDirectoryName(outPngPath);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            PngBitmapEncoder encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(rtb));
+            using (FileStream fs = File.Create(outPngPath))
+            {
+                encoder.Save(fs);
             }
         }
     }

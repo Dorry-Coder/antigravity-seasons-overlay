@@ -15,7 +15,7 @@ function Invoke-Build {
     if (-not (Test-Path $DistDir)) {
         New-Item -ItemType Directory -Path $DistDir | Out-Null
     }
-    $fx = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
+    $fx = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319"
     $csc = Join-Path $fx "csc.exe"
     if (-not (Test-Path $csc)) {
         throw "Compiler not found: $csc"
@@ -110,12 +110,18 @@ switch ($Action) {
                 Write-Warning "未找到 Antigravity.exe，跳过快捷方式: $lnkPath"
                 continue
             }
-            if (-not (Test-Path $backupPath)) {
+            $curSc = $ws.CreateShortcut($lnkPath)
+            $isAlreadyBound = ($curSc.TargetPath -and ($curSc.TargetPath -like "*agy-seasons-overlay.exe"))
+            if (-not (Test-Path $backupPath) -and -not $isAlreadyBound) {
                 Copy-Item -Path $lnkPath -Destination $backupPath -Force
             }
-            $orig = $ws.CreateShortcut($backupPath)
-            $origIcon = if ($orig.IconLocation -and $orig.IconLocation -ne ",0") { $orig.IconLocation } else { "$agyExe,0" }
-            $origWorkDir = if ($orig.WorkingDirectory) { $orig.WorkingDirectory } else { Split-Path -Parent $agyExe }
+            $origIcon = "$agyExe,0"
+            $origWorkDir = Split-Path -Parent $agyExe
+            if (Test-Path $backupPath) {
+                $orig = $ws.CreateShortcut($backupPath)
+                if ($orig.IconLocation -and $orig.IconLocation -ne ",0") { $origIcon = $orig.IconLocation }
+                if ($orig.WorkingDirectory) { $origWorkDir = $orig.WorkingDirectory }
+            }
 
             $sc = $ws.CreateShortcut($lnkPath)
             $sc.TargetPath = $OutExe
@@ -133,7 +139,6 @@ switch ($Action) {
     }
     "restore" {
         $ws = New-Object -ComObject WScript.Shell
-        $fallbackAgyExe = Join-Path $env:LOCALAPPDATA "Programs\antigravity\Antigravity.exe"
         foreach ($item in (Get-ShortcutEntries)) {
             $lnkPath = $item.Path
             $backupPath = Join-Path $BackupDir $item.Name
@@ -142,12 +147,8 @@ switch ($Action) {
                 Write-Host ("已从备份还原: " + $lnkPath)
             }
             elseif (Test-Path $lnkPath) {
-                $agyExe = $fallbackAgyExe
-                $runningProc = Get-Process -Name "Antigravity" -ErrorAction SilentlyContinue | Select-Object -First 1
-                if ($runningProc -and $runningProc.Path -and (Test-Path $runningProc.Path)) {
-                    $agyExe = $runningProc.Path
-                }
-                if (Test-Path $agyExe) {
+                $agyExe = Resolve-AgyExe $ws $lnkPath $null
+                if ($agyExe -and (Test-Path $agyExe)) {
                     $sc = $ws.CreateShortcut($lnkPath)
                     $sc.TargetPath = $agyExe
                     $sc.Arguments = ""
@@ -165,12 +166,12 @@ switch ($Action) {
         New-Item -ItemType Directory -Path $tmpDir | Out-Null
         try {
             $testLog = Join-Path $tmpDir "self_test.log"
-            $p1 = Start-Process -FilePath $OutExe -ArgumentList "--self-test=$testLog" -Wait -PassThru
+            $p1 = Start-Process -FilePath $OutExe -ArgumentList "`"--self-test=$testLog`"" -Wait -PassThru
             if ($p1.ExitCode -ne 0) { throw "Windows self-test failed: $($p1.ExitCode)" }
             Get-Content $testLog -Encoding UTF8
 
             $smokeDir = Join-Path $tmpDir "smoke"
-            $p2 = Start-Process -FilePath $OutExe -ArgumentList "--render-smoke=$smokeDir" -Wait -PassThru
+            $p2 = Start-Process -FilePath $OutExe -ArgumentList "`"--render-smoke=$smokeDir`"" -Wait -PassThru
             if ($p2.ExitCode -ne 0) { throw "Windows render-smoke failed: $($p2.ExitCode)" }
             Get-Content (Join-Path $smokeDir "smoke.log") -Encoding UTF8
         }

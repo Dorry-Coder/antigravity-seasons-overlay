@@ -1,6 +1,6 @@
 # Antigravity Seasons Overlay (AGY 四季特效浮层)
 
-一个零侵入、纯鼠标穿透、原生硬件加速的 **Windows & macOS 双平台透明四季粒子浮层**，专为 **Google Antigravity (AGY)** 会话界面打造。
+一个零侵入、纯鼠标穿透、原生轻量的 **Windows & macOS 双平台透明四季粒子浮层**，专为 **Google Antigravity (AGY)** 会话界面打造。
 
 不修改 Antigravity 客户端文件、不注入插件或 Hooks，AGY 自动更新也不会失效。
 
@@ -55,7 +55,6 @@ git clone https://github.com/Dorry-Coder/antigravity-seasons-overlay.git
 ### macOS
 ```bash
 cd antigravity-seasons-overlay
-chmod +x macos/manage.sh
 
 ./macos/manage.sh start      # 启动（首次自动用 swiftc 编译生成 .app）
 ./macos/manage.sh install    # 创建 ~/Applications/Antigravity (四季特效).app（保留原版图标，不破坏签名）

@@ -59,6 +59,9 @@ final class OverlayController {
     private var currentTargetWindowNumber: Int = 0
     private var currentTargetOwner: String = "Antigravity"
     private var lastFullScanDate = Date.distantPast
+    private var lastOrderedTargetWindowNumber: Int = 0
+    private var lastOrderDate = Date.distantPast
+    private var lastDesktopMode: Bool?
 
     private var hasSeenTargetProcess = false
     private var targetMissingSince: Date?
@@ -126,6 +129,7 @@ final class OverlayController {
 
     func updateTracking() {
         trackTickCount += 1
+        let now = Date()
 
         if config.Season.caseInsensitiveCompare("auto") == .orderedSame {
             let expected = config.resolveSeason()
@@ -144,21 +148,28 @@ final class OverlayController {
         if config.Paused {
             currentTargetWindowNumber = 0
             setOverlayActive(false, status: "已暂停特效")
+            checkAutoExit(now: now)
             return
         }
 
         if config.CoverageMode.caseInsensitiveCompare("desktop") == .orderedSame {
             currentTargetWindowNumber = 0
-            let screenFrame = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
-            window.level = .floating
+            let screenFrame = (NSScreen.screens.first ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+            if lastDesktopMode != true {
+                window.level = .floating
+                window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+                lastDesktopMode = true
+            }
             applyFrameIfChanged(screenFrame)
-            setOverlayActive(true, status: "已覆盖整个屏幕")
-            window.orderFrontRegardless()
+            setOverlayActive(true, status: "已覆盖整个屏幕", isDesktop: true)
             return
         }
 
-        window.level = .normal
-        let now = Date()
+        if lastDesktopMode != false {
+            window.level = .normal
+            window.collectionBehavior = [.stationary, .ignoresCycle, .fullScreenAuxiliary]
+            lastDesktopMode = false
+        }
         var targetWinNum = 0
         var targetQuartzRect: CGRect?
         var targetOwner = currentTargetOwner
@@ -180,20 +191,7 @@ final class OverlayController {
         guard targetWinNum > 0, let qRect = targetQuartzRect else {
             currentTargetWindowNumber = 0
             setOverlayActive(false, status: "等待 Antigravity 窗口...")
-
-            if !autoExitFired && config.AutoExitWithAgy {
-                if WindowTracker.isProcessRunning(customName: config.CustomProcessName) {
-                    hasSeenTargetProcess = true
-                    targetMissingSince = nil
-                } else if hasSeenTargetProcess || (launchedWithAgy && now.timeIntervalSince(createdAt) >= 45.0) {
-                    if targetMissingSince == nil {
-                        targetMissingSince = now
-                    } else if let missingAt = targetMissingSince, now.timeIntervalSince(missingAt) >= 4.0 {
-                        autoExitFired = true
-                        onAutoExitRequested?()
-                    }
-                }
-            }
+            checkAutoExit(now: now)
             return
         }
 
@@ -227,8 +225,28 @@ final class OverlayController {
         }
 
         applyFrameIfChanged(frame)
-        setOverlayActive(true, status: "已贴合: " + targetOwner)
-        window.order(.above, relativeTo: targetWinNum)
+        setOverlayActive(true, status: "已贴合: " + targetOwner, isDesktop: false, targetWindowNumber: targetWinNum)
+        if targetWinNum != lastOrderedTargetWindowNumber || now.timeIntervalSince(lastOrderDate) >= 0.48 {
+            window.order(.above, relativeTo: targetWinNum)
+            lastOrderedTargetWindowNumber = targetWinNum
+            lastOrderDate = now
+        }
+    }
+
+    private func checkAutoExit(now: Date) {
+        if !autoExitFired && config.AutoExitWithAgy {
+            if WindowTracker.isProcessRunning(customName: config.CustomProcessName) {
+                hasSeenTargetProcess = true
+                targetMissingSince = nil
+            } else if hasSeenTargetProcess || (launchedWithAgy && now.timeIntervalSince(createdAt) >= 45.0) {
+                if targetMissingSince == nil {
+                    targetMissingSince = now
+                } else if let missingAt = targetMissingSince, now.timeIntervalSince(missingAt) >= 4.0 {
+                    autoExitFired = true
+                    onAutoExitRequested?()
+                }
+            }
+        }
     }
 
     private func applyFrameIfChanged(_ target: NSRect) {
@@ -241,7 +259,7 @@ final class OverlayController {
         }
     }
 
-    private func setOverlayActive(_ active: Bool, status: String) {
+    private func setOverlayActive(_ active: Bool, status: String, isDesktop: Bool = false, targetWindowNumber: Int = 0) {
         if status != lastStatusText {
             lastStatusText = status
             onStatusChanged?(status)
@@ -255,7 +273,13 @@ final class OverlayController {
         if active {
             scheduleTrackTimer(interval: 0.12)
             lastRenderDate = Date()
-            if !window.isVisible {
+            if isDesktop {
+                window.orderFrontRegardless()
+            } else if targetWindowNumber > 0 {
+                window.order(.above, relativeTo: targetWindowNumber)
+                lastOrderedTargetWindowNumber = targetWindowNumber
+                lastOrderDate = Date()
+            } else if !window.isVisible {
                 window.orderFrontRegardless()
             }
             if renderTimer == nil {
@@ -266,6 +290,7 @@ final class OverlayController {
                 renderTimer = rt
             }
         } else {
+            lastOrderedTargetWindowNumber = 0
             scheduleTrackTimer(interval: 1.5)
             renderTimer?.invalidate()
             renderTimer = nil

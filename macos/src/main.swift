@@ -12,7 +12,22 @@ func argValue(args: [String], prefix: String) -> String? {
     return nil
 }
 
-func launchAgyApp(requestedPath: String) {
+func collectExtraArgs(args: [String]) -> [String] {
+    var extra: [String] = []
+    for a in args {
+        let lower = a.lowercased()
+        if lower.hasPrefix("--launch-agy=") ||
+           lower.hasPrefix("--self-test=") ||
+           lower.hasPrefix("--render-smoke=") ||
+           lower.hasPrefix("-psn_") {
+            continue
+        }
+        extra.append(a)
+    }
+    return extra
+}
+
+func launchAgyApp(requestedPath: String, extraArgs: [String]) {
     var target = requestedPath
     if !FileManager.default.fileExists(atPath: target) {
         let candidates = [
@@ -23,11 +38,27 @@ func launchAgyApp(requestedPath: String) {
             target = found
         }
     }
-    guard FileManager.default.fileExists(atPath: target) else { return }
+    guard FileManager.default.fileExists(atPath: target) else {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        app.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "AGY 四季特效"
+        alert.informativeText = "未找到 Antigravity.app:\n\(target)"
+        alert.addButton(withTitle: "确定")
+        alert.runModal()
+        return
+    }
 
     let proc = Process()
     proc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-    proc.arguments = [target]
+    var openArgs = [target]
+    if !extraArgs.isEmpty {
+        openArgs.append("--args")
+        openArgs.append(contentsOf: extraArgs)
+    }
+    proc.arguments = openArgs
     try? proc.run()
 }
 
@@ -57,7 +88,7 @@ if let smokeDir = argValue(args: args, prefix: "--render-smoke=") {
 var launchedWithAgy = false
 if let agyPath = argValue(args: args, prefix: "--launch-agy=") {
     launchedWithAgy = true
-    launchAgyApp(requestedPath: agyPath)
+    launchAgyApp(requestedPath: agyPath, extraArgs: collectExtraArgs(args: args))
 }
 
 let configUrl = AppConfig.defaultPath()

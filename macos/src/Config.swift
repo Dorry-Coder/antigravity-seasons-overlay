@@ -10,6 +10,17 @@ struct AppConfig: Codable {
     var AutoExitWithAgy: Bool
     var CustomProcessName: String
 
+    enum CodingKeys: String, CodingKey {
+        case Season
+        case Density
+        case Opacity
+        case CoverageMode
+        case BottomFrost
+        case Paused
+        case AutoExitWithAgy
+        case CustomProcessName
+    }
+
     init() {
         self.Season = "auto"
         self.Density = "high"
@@ -21,6 +32,20 @@ struct AppConfig: Codable {
         self.CustomProcessName = ""
     }
 
+    init(from decoder: Decoder) throws {
+        let defaults = AppConfig()
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.Season = try c.decodeIfPresent(String.self, forKey: .Season) ?? defaults.Season
+        self.Density = try c.decodeIfPresent(String.self, forKey: .Density) ?? defaults.Density
+        self.Opacity = try c.decodeIfPresent(String.self, forKey: .Opacity) ?? defaults.Opacity
+        self.CoverageMode = try c.decodeIfPresent(String.self, forKey: .CoverageMode) ?? defaults.CoverageMode
+        self.BottomFrost = try c.decodeIfPresent(Bool.self, forKey: .BottomFrost) ?? defaults.BottomFrost
+        self.Paused = try c.decodeIfPresent(Bool.self, forKey: .Paused) ?? defaults.Paused
+        self.AutoExitWithAgy = try c.decodeIfPresent(Bool.self, forKey: .AutoExitWithAgy) ?? defaults.AutoExitWithAgy
+        self.CustomProcessName = try c.decodeIfPresent(String.self, forKey: .CustomProcessName) ?? defaults.CustomProcessName
+        normalize()
+    }
+
     static func defaultPath() -> URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
@@ -30,18 +55,14 @@ struct AppConfig: Codable {
     }
 
     mutating func normalize() {
-        if !["winter", "spring", "summer", "autumn", "auto"].contains(Season) {
-            Season = "auto"
-        }
-        if !["low", "medium", "high"].contains(Density) {
-            Density = "high"
-        }
-        if !["low", "medium", "high"].contains(Opacity) {
-            Opacity = "medium"
-        }
-        if !["chat", "full", "desktop"].contains(CoverageMode) {
-            CoverageMode = "chat"
-        }
+        let s = Season.lowercased()
+        Season = ["winter", "spring", "summer", "autumn", "auto"].contains(s) ? s : "auto"
+        let d = Density.lowercased()
+        Density = ["low", "medium", "high"].contains(d) ? d : "high"
+        let o = Opacity.lowercased()
+        Opacity = ["low", "medium", "high"].contains(o) ? o : "medium"
+        let cov = CoverageMode.lowercased()
+        CoverageMode = ["chat", "full", "desktop"].contains(cov) ? cov : "chat"
     }
 
     func resolveSeason(date: Date = Date()) -> String {

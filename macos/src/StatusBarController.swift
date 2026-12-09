@@ -175,7 +175,7 @@ final class StatusBarController: NSObject {
         lockTimer?.invalidate()
         lockCountdown = 5
         statusMenuItem.title = "请在 5 秒内切换到目标应用..."
-        lockTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] t in
+        let t = Timer(timeInterval: 1.0, repeats: true) { [weak self] t in
             guard let self = self else { t.invalidate(); return }
             self.lockCountdown -= 1
             if self.lockCountdown <= 0 {
@@ -184,12 +184,19 @@ final class StatusBarController: NSObject {
                 let front = WindowTracker.frontmostAppName(excluding: self.selfPid)
                 if !front.isEmpty {
                     self.config.CustomProcessName = front
+                    self.statusMenuItem.title = "状态: 已锁定应用: " + front
                     self.saveAndApply()
                 } else {
                     self.statusMenuItem.title = "状态: 未检测到可锁定的前台应用"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
+                        guard let self = self, self.lockTimer == nil else { return }
+                        self.statusMenuItem.title = "状态: " + self.latestStatus
+                    }
                 }
             }
         }
+        RunLoop.main.add(t, forMode: .common)
+        lockTimer = t
     }
 
     @objc private func resetTarget() {

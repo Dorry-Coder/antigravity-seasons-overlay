@@ -9,6 +9,23 @@ MACOS_DIR="$APP_BUNDLE/Contents/MacOS"
 RES_DIR="$APP_BUNDLE/Contents/Resources"
 BIN_OUT="$MACOS_DIR/AntigravitySeasonsOverlay"
 LAUNCHER_APP="$HOME/Applications/Antigravity (四季特效).app"
+TEST_TMP_DIR=""
+
+cleanup_test_dir() {
+  if [ -n "${TEST_TMP_DIR:-}" ] && [ -d "$TEST_TMP_DIR" ]; then
+    rm -rf "$TEST_TMP_DIR"
+  fi
+}
+
+xml_escape() {
+  local s="$1"
+  s="${s//&/&amp;}"
+  s="${s//</&lt;}"
+  s="${s//>/&gt;}"
+  s="${s//\"/&quot;}"
+  s="${s//\'/&apos;}"
+  printf '%s' "$s"
+}
 
 do_build() {
   if ! command -v swiftc >/dev/null 2>&1; then
@@ -98,10 +115,10 @@ do_install() {
   local l_res="$LAUNCHER_APP/Contents/Resources"
   mkdir -p "$l_macos" "$l_res"
 
-  cat > "$l_macos/launch" <<EOF
-#!/usr/bin/env bash
-exec "$BIN_OUT" --launch-agy="$agy_app" "\$@"
-EOF
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf 'exec %q --launch-agy=%q "$@"\n' "$BIN_OUT" "$agy_app"
+  } > "$l_macos/launch"
   chmod +x "$l_macos/launch"
 
   local icon_xml=""
@@ -110,9 +127,11 @@ EOF
     icns_path="$(find "$agy_app/Contents/Resources" -maxdepth 1 -name '*.icns' | head -n 1 || true)"
     if [ -n "$icns_path" ]; then
       local icns_name
+      local escaped_icns_name
       icns_name="$(basename "$icns_path")"
       cp "$icns_path" "$l_res/$icns_name"
-      icon_xml="<key>CFBundleIconFile</key><string>${icns_name}</string>"
+      escaped_icns_name="$(xml_escape "$icns_name")"
+      icon_xml="<key>CFBundleIconFile</key><string>${escaped_icns_name}</string>"
     fi
   fi
 
@@ -155,14 +174,13 @@ do_uninstall() {
 
 do_test() {
   do_build
-  local tmp_dir
-  tmp_dir="$(mktemp -d)"
-  trap 'rm -rf "$tmp_dir"' EXIT
-  "$BIN_OUT" --self-test="$tmp_dir/self_test.log"
-  cat "$tmp_dir/self_test.log"
-  "$BIN_OUT" --render-smoke="$tmp_dir/smoke"
-  cat "$tmp_dir/smoke/smoke.log"
-  ls -lh "$tmp_dir/smoke"
+  TEST_TMP_DIR="$(mktemp -d)"
+  trap cleanup_test_dir EXIT
+  "$BIN_OUT" --self-test="$TEST_TMP_DIR/self_test.log"
+  cat "$TEST_TMP_DIR/self_test.log"
+  "$BIN_OUT" --render-smoke="$TEST_TMP_DIR/smoke"
+  cat "$TEST_TMP_DIR/smoke/smoke.log"
+  ls -lh "$TEST_TMP_DIR/smoke"
 }
 
 cmd="${1:-start}"

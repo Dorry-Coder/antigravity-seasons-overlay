@@ -11,7 +11,7 @@ jobs:
   windows-build-and-test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Build & Test Windows Overlay
         shell: pwsh
@@ -20,9 +20,7 @@ jobs:
   macos-build-and-test:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Build & Test macOS Overlay
-        run: |
-          chmod +x macos/manage.sh
-          ./macos/manage.sh test
+        run: ./macos/manage.sh test

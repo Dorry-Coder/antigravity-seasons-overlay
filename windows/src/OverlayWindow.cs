@@ -104,12 +104,11 @@ namespace AgySeasonsOverlay
             {
                 Win32.PlaceDirectlyAboveTarget(helper.Handle, _currentTargetHwnd);
             }
-            if (!_trackTimer.IsEnabled)
+            if (!_trackingStarted && !_trackTimer.IsEnabled)
             {
                 _trackingStarted = true;
                 _trackTimer.Start();
             }
-            UpdateTracking();
         }
 
         public void ApplyConfig()
@@ -134,6 +133,7 @@ namespace AgySeasonsOverlay
         private void UpdateTracking()
         {
             _trackTickCount++;
+            DateTime nowUtc = DateTime.UtcNow;
 
             if (string.Equals(_config.Season, "auto", StringComparison.OrdinalIgnoreCase))
             {
@@ -156,6 +156,7 @@ namespace AgySeasonsOverlay
                 _currentTargetHwnd = IntPtr.Zero;
                 _lastPxWidth = -1;
                 SetOverlayActive(false, "已暂停特效");
+                CheckAutoExit(nowUtc);
                 return;
             }
 
@@ -178,7 +179,6 @@ namespace AgySeasonsOverlay
             IntPtr targetHwnd = IntPtr.Zero;
             RECT targetRect = new RECT();
             string targetLabel = _currentTargetLabel;
-            DateTime nowUtc = DateTime.UtcNow;
 
             if (_currentTargetHwnd != IntPtr.Zero &&
                 (nowUtc - _lastFullScanUtc).TotalSeconds < 2.0 &&
@@ -205,30 +205,7 @@ namespace AgySeasonsOverlay
                 _currentTargetHwnd = IntPtr.Zero;
                 _lastPxWidth = -1;
                 SetOverlayActive(false, "等待 Antigravity 窗口...");
-
-                if (!_autoExitFired && _config.AutoExitWithAgy)
-                {
-                    string procName = string.IsNullOrEmpty(_config.CustomProcessName) ? "Antigravity" : _config.CustomProcessName;
-                    bool running = Win32.IsProcessRunning(procName);
-                    if (running)
-                    {
-                        _hasSeenTargetProcess = true;
-                        _targetMissingSinceUtc = DateTime.MinValue;
-                    }
-                    else if (_hasSeenTargetProcess || (_launchedWithAgy && (nowUtc - _createdUtc).TotalSeconds >= 45.0))
-                    {
-                        if (_targetMissingSinceUtc == DateTime.MinValue)
-                        {
-                            _targetMissingSinceUtc = nowUtc;
-                        }
-                        else if ((nowUtc - _targetMissingSinceUtc).TotalSeconds >= 4.0)
-                        {
-                            _autoExitFired = true;
-                            Action exitHandler = AutoExitRequested;
-                            if (exitHandler != null) exitHandler();
-                        }
-                    }
-                }
+                CheckAutoExit(nowUtc);
                 return;
             }
 
@@ -305,6 +282,33 @@ namespace AgySeasonsOverlay
                     Win32.SetWindowBoundsNoActivate(overlayHwnd, pxLeft, pxTop, pxWidth, pxHeight);
                 }
                 Win32.PlaceDirectlyAboveTarget(overlayHwnd, targetHwnd);
+            }
+        }
+
+        private void CheckAutoExit(DateTime nowUtc)
+        {
+            if (_autoExitFired || !_config.AutoExitWithAgy)
+            {
+                return;
+            }
+            bool running = Win32.IsTargetProcessRunning(_config.CustomProcessName, _currentTargetLabel);
+            if (running)
+            {
+                _hasSeenTargetProcess = true;
+                _targetMissingSinceUtc = DateTime.MinValue;
+            }
+            else if (_hasSeenTargetProcess || (_launchedWithAgy && (nowUtc - _createdUtc).TotalSeconds >= 45.0))
+            {
+                if (_targetMissingSinceUtc == DateTime.MinValue)
+                {
+                    _targetMissingSinceUtc = nowUtc;
+                }
+                else if ((nowUtc - _targetMissingSinceUtc).TotalSeconds >= 4.0)
+                {
+                    _autoExitFired = true;
+                    Action exitHandler = AutoExitRequested;
+                    if (exitHandler != null) exitHandler();
+                }
             }
         }
 

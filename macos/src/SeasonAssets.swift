@@ -2,7 +2,8 @@ import CoreGraphics
 import Foundation
 
 final class SeasonAssets {
-    private let colorSpace = CGColorSpaceCreateDeviceRGB()
+    static let deviceRGB = CGColorSpaceCreateDeviceRGB()
+    private let colorSpace = SeasonAssets.deviceRGB
 
     // Winter Snow resources
     let snowCrystalPath: CGPath
@@ -18,6 +19,8 @@ final class SeasonAssets {
     // Spring Sakura resources
     let sakuraPathA: CGPath
     let sakuraPathB: CGPath
+    let sakuraBoundsA: CGRect
+    let sakuraBoundsB: CGRect
     let sakuraGradients: [CGGradient]
     let sakuraEdgeColor: CGColor
     let sakuraMoteGradient: CGGradient
@@ -29,6 +32,8 @@ final class SeasonAssets {
     // Autumn Leaf resources
     let mapleLeafPath: CGPath
     let ginkgoLeafPath: CGPath
+    let mapleLeafBounds: CGRect
+    let ginkgoLeafBounds: CGRect
     let leafGradients: [CGGradient]
     let leafEdgeColor: CGColor
 
@@ -86,6 +91,8 @@ final class SeasonAssets {
 
         sakuraPathA = SeasonAssets.buildSakuraPathA()
         sakuraPathB = SeasonAssets.buildSakuraPathB()
+        sakuraBoundsA = sakuraPathA.boundingBoxOfPath
+        sakuraBoundsB = sakuraPathB.boundingBoxOfPath
         sakuraGradients = [
             SeasonAssets.makeLinearGradient(space: colorSpace, c1: SeasonAssets.rgba(255, 236, 244, 238), c2: SeasonAssets.rgba(255, 178, 208, 210)),
             SeasonAssets.makeLinearGradient(space: colorSpace, c1: SeasonAssets.rgba(255, 246, 250, 235), c2: SeasonAssets.rgba(255, 198, 222, 204)),
@@ -130,6 +137,8 @@ final class SeasonAssets {
 
         mapleLeafPath = SeasonAssets.buildMapleLeafPath()
         ginkgoLeafPath = SeasonAssets.buildGinkgoLeafPath()
+        mapleLeafBounds = mapleLeafPath.boundingBoxOfPath
+        ginkgoLeafBounds = ginkgoLeafPath.boundingBoxOfPath
         leafGradients = [
             SeasonAssets.makeLinearGradient(space: colorSpace, c1: SeasonAssets.rgba(238, 92, 62, 232), c2: SeasonAssets.rgba(178, 44, 36, 204)),
             SeasonAssets.makeLinearGradient(space: colorSpace, c1: SeasonAssets.rgba(248, 152, 68, 232), c2: SeasonAssets.rgba(208, 96, 32, 204)),
@@ -141,7 +150,7 @@ final class SeasonAssets {
 
     static func rgba(_ r: UInt8, _ g: UInt8, _ b: UInt8, _ a: UInt8) -> CGColor {
         return CGColor(
-            colorSpace: CGColorSpaceCreateDeviceRGB(),
+            colorSpace: SeasonAssets.deviceRGB,
             components: [CGFloat(r) / 255.0, CGFloat(g) / 255.0, CGFloat(b) / 255.0, CGFloat(a) / 255.0]
         )!
     }

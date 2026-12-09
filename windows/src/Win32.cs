@@ -201,10 +201,58 @@ namespace AgySeasonsOverlay
             }
         }
 
-        public static double GetDpiScaleFromDevice(IntPtr hwnd)
+        public static bool IsTargetProcessRunning(string customProcessName, string lastMatchedProcessName)
         {
-            double factor = GetDpiFactorForWindow(hwnd);
-            return factor > 0.0 ? (1.0 / factor) : 1.0;
+            if (!string.IsNullOrEmpty(customProcessName))
+            {
+                return IsProcessRunning(customProcessName);
+            }
+            if (!string.IsNullOrEmpty(lastMatchedProcessName) && IsProcessRunning(lastMatchedProcessName))
+            {
+                return true;
+            }
+            Process[] all = null;
+            try
+            {
+                all = Process.GetProcesses();
+                if (all != null)
+                {
+                    for (int i = 0; i < all.Length; i++)
+                    {
+                        try
+                        {
+                            string name = all[i].ProcessName;
+                            if (!string.IsNullOrEmpty(name) &&
+                                name.IndexOf("antigravity", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                return true;
+                            }
+                        }
+                        catch
+                        {
+                            // Ignore exited/inaccessible process
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore enumeration error
+            }
+            finally
+            {
+                if (all != null)
+                {
+                    for (int i = 0; i < all.Length; i++)
+                    {
+                        if (all[i] != null)
+                        {
+                            all[i].Dispose();
+                        }
+                    }
+                }
+            }
+            return false;
         }
 
         public static void EnableDpiAwareness()

@@ -17,7 +17,8 @@ enum WindowTracker {
             let locName = app.localizedName ?? ""
             let bundleId = app.bundleIdentifier ?? ""
             if !trimmed.isEmpty {
-                if locName.caseInsensitiveCompare(trimmed) == .orderedSame {
+                if locName.caseInsensitiveCompare(trimmed) == .orderedSame ||
+                   bundleId.caseInsensitiveCompare(trimmed) == .orderedSame {
                     return true
                 }
             } else {
@@ -45,6 +46,12 @@ enum WindowTracker {
 
         let trimmedCustom = customName.trimmingCharacters(in: .whitespacesAndNewlines)
         let frontPid = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1
+        var bundleIdByPid: [pid_t: String] = [:]
+        for app in NSWorkspace.shared.runningApplications {
+            if let bid = app.bundleIdentifier {
+                bundleIdByPid[app.processIdentifier] = bid
+            }
+        }
 
         var bestMatch: TargetWindowInfo?
         var bestIsFront = false
@@ -67,11 +74,14 @@ enum WindowTracker {
                 continue
             }
 
+            let bundleId = bundleIdByPid[pidInt] ?? ""
             let matched: Bool
             if !trimmedCustom.isEmpty {
-                matched = ownerName.caseInsensitiveCompare(trimmedCustom) == .orderedSame
+                matched = ownerName.caseInsensitiveCompare(trimmedCustom) == .orderedSame ||
+                          bundleId.caseInsensitiveCompare(trimmedCustom) == .orderedSame
             } else {
-                matched = ownerName.range(of: "antigravity", options: .caseInsensitive) != nil
+                matched = ownerName.range(of: "antigravity", options: .caseInsensitive) != nil ||
+                          bundleId.range(of: "antigravity", options: .caseInsensitive) != nil
             }
             if !matched {
                 continue
@@ -109,7 +119,10 @@ enum WindowTracker {
               let entry = list.first else {
             return nil
         }
-        if let isOnScreen = entry[kCGWindowIsOnscreen as String] as? Bool, !isOnScreen {
+        guard (entry[kCGWindowIsOnscreen as String] as? Bool) == true else {
+            return nil
+        }
+        if let alpha = entry[kCGWindowAlpha as String] as? Double, alpha <= 0.01 {
             return nil
         }
         if let boundsDict = entry[kCGWindowBounds as String] as? [String: Any],

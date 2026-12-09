@@ -19,7 +19,11 @@ echo   0. 退出
 echo ==========================================
 set /p choice=请输入序号 [1-5 / 0]: 
 
-if "%choice%"=="1" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0manage.ps1" start & goto done
+if "%choice%"=="1" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0manage.ps1" start
+    if errorlevel 1 goto done
+    exit /b 0
+)
 if "%choice%"=="2" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0manage.ps1" bind & goto done
 if "%choice%"=="3" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0manage.ps1" restore & goto done
 if "%choice%"=="4" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0manage.ps1" stop & goto done

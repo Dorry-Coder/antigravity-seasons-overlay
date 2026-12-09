@@ -39,7 +39,17 @@ enum Diagnostics {
                   loaded.AutoExitWithAgy == false, loaded.CustomProcessName == "Antigravity" else {
                 throw NSError(domain: "SelfTest", code: 3, userInfo: [NSLocalizedDescriptionKey: "Config round-trip mismatch"])
             }
-            lines.append("[PASS] AppConfig defaults, normalize (auto/high) & Save/Load round-trip")
+            let partialUrl = FileManager.default.temporaryDirectory.appendingPathComponent("agy-seasons-partial-\(UUID().uuidString).json")
+            defer { try? FileManager.default.removeItem(at: partialUrl) }
+            try "{\"Season\":\"autumn\"}".write(to: partialUrl, atomically: true, encoding: .utf8)
+            let partialLoaded = AppConfig.load(from: partialUrl)
+            guard partialLoaded.Season == "autumn",
+                  partialLoaded.Density == "high",
+                  partialLoaded.AutoExitWithAgy == true,
+                  partialLoaded.CoverageMode == "chat" else {
+                throw NSError(domain: "SelfTest", code: 6, userInfo: [NSLocalizedDescriptionKey: "Partial config decode did not preserve defaults"])
+            }
+            lines.append("[PASS] AppConfig defaults, normalize, Save/Load & partial JSON decode")
 
             let count = defCfg.getParticleCount()
             let engine = ParticleEngine()
@@ -60,6 +70,21 @@ enum Diagnostics {
                 }
                 lines.append("[PASS] Particle simulation: \(season) -> \(resolved) (\(count) particles, 30 frames)")
             }
+
+            engine.remapParticles(oldSize: CGSize(width: 1000, height: 700), newSize: CGSize(width: 1400, height: 900))
+            for p in engine.particles {
+                if p.x.isNaN || p.x.isInfinite || p.y.isNaN || p.y.isInfinite {
+                    throw NSError(domain: "SelfTest", code: 7, userInfo: [NSLocalizedDescriptionKey: "NaN/Inf after remapParticles"])
+                }
+            }
+            lines.append("[PASS] ParticleEngine.remapParticles resize scaling verified")
+
+            let converted = WindowTracker.quartzToAppKit(CGRect(x: 100, y: 120, width: 800, height: 600))
+            guard converted.width == 800, converted.height == 600,
+                  !converted.origin.x.isNaN, !converted.origin.y.isNaN else {
+                throw NSError(domain: "SelfTest", code: 8, userInfo: [NSLocalizedDescriptionKey: "quartzToAppKit returned invalid rect"])
+            }
+            lines.append("[PASS] WindowTracker.quartzToAppKit verified")
 
             let running = WindowTracker.isProcessRunning(customName: "")
             let found = WindowTracker.findTargetWindow(customName: "", selfPid: ProcessInfo.processInfo.processIdentifier) != nil
@@ -135,7 +160,7 @@ enum Diagnostics {
         ctx.scaleBy(x: 1, y: -1)
 
         let bgGrad = SeasonAssets.makeLinearGradient(
-            space: CGColorSpaceCreateDeviceRGB(),
+            space: SeasonAssets.deviceRGB,
             c1: SeasonAssets.rgba(18, 21, 31, 255),
             c2: SeasonAssets.rgba(12, 14, 22, 255)
         )

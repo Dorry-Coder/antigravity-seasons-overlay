@@ -1,6 +1,3 @@
-windows/backup_shortcuts/
-windows/dist/
-macos/dist/
 backup_shortcuts/
 dist/
 *.log

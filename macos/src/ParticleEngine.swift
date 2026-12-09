@@ -306,13 +306,17 @@ final class ParticleEngine {
                     ctx.restoreGState()
                 } else {
                     let flutterScaleY = 0.40 + 0.60 * abs(cos(p.phase * 1.15))
-                    let path = p.shapeKind == 1 ? assets.sakuraPathB : assets.sakuraPathA
-                    drawGradientShape(in: ctx, p: p, path: path, gradient: assets.sakuraGradients[p.colorIdx], edgeColor: assets.sakuraEdgeColor, edgeWidth: 0.55, scaleY: p.size * flutterScaleY)
+                    let isB = p.shapeKind == 1
+                    let path = isB ? assets.sakuraPathB : assets.sakuraPathA
+                    let box = isB ? assets.sakuraBoundsB : assets.sakuraBoundsA
+                    drawGradientShape(in: ctx, p: p, path: path, bounds: box, gradient: assets.sakuraGradients[p.colorIdx], edgeColor: assets.sakuraEdgeColor, edgeWidth: 0.55, scaleY: p.size * flutterScaleY)
                 }
             } else {
                 let flutterScaleY = 0.52 + 0.48 * abs(cos(p.phase))
-                let path = p.shapeKind == 1 ? assets.ginkgoLeafPath : assets.mapleLeafPath
-                drawGradientShape(in: ctx, p: p, path: path, gradient: assets.leafGradients[p.colorIdx], edgeColor: assets.leafEdgeColor, edgeWidth: 0.5, scaleY: p.size * flutterScaleY)
+                let isGinkgo = p.shapeKind == 1
+                let path = isGinkgo ? assets.ginkgoLeafPath : assets.mapleLeafPath
+                let box = isGinkgo ? assets.ginkgoLeafBounds : assets.mapleLeafBounds
+                drawGradientShape(in: ctx, p: p, path: path, bounds: box, gradient: assets.leafGradients[p.colorIdx], edgeColor: assets.leafEdgeColor, edgeWidth: 0.5, scaleY: p.size * flutterScaleY)
             }
         }
     }
@@ -321,12 +325,12 @@ final class ParticleEngine {
         in ctx: CGContext,
         p: Particle,
         path: CGPath,
+        bounds box: CGRect,
         gradient: CGGradient,
         edgeColor: CGColor,
         edgeWidth: CGFloat,
         scaleY: Double
     ) {
-        let box = path.boundingBoxOfPath
         ctx.saveGState()
         ctx.setAlpha(CGFloat(p.baseAlpha * masterOpacity))
         ctx.translateBy(x: CGFloat(p.x), y: CGFloat(p.y))

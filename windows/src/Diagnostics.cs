@@ -51,6 +51,26 @@ namespace AgySeasonsOverlay
                 }
                 lines.Add("[PASS] AppConfig defaults, Normalize (auto/high) & Save/Load round-trip");
 
+                string partialFile = Path.Combine(Path.GetTempPath(), "agy-seasons-partial-" + Guid.NewGuid().ToString("N") + ".json");
+                try
+                {
+                    File.WriteAllText(partialFile, "{\"Season\":\"autumn\"}", Encoding.UTF8);
+                    AppConfig partialLoaded = AppConfig.Load(partialFile);
+                    if (partialLoaded.Season != "autumn" || partialLoaded.Density != "high" || !partialLoaded.AutoExitWithAgy)
+                    {
+                        throw new Exception("Partial JSON config load did not preserve defaults");
+                    }
+                    lines.Add("[PASS] AppConfig partial JSON compatibility verified");
+                }
+                finally
+                {
+                    try
+                    {
+                        if (File.Exists(partialFile)) File.Delete(partialFile);
+                    }
+                    catch { }
+                }
+
                 int testCount = defCfg.GetParticleCount();
                 string[] seasons = new string[] { "winter", "spring", "summer", "autumn", "auto" };
                 for (int s = 0; s < seasons.Length; s++)
@@ -91,8 +111,8 @@ namespace AgySeasonsOverlay
                 testOverlay.ShutdownCleanly();
                 lines.Add("[PASS] OverlayWindow.StartTracking verified (ticks=" + testOverlay.TrackTickCount + ")");
 
-                bool agyRunning = Win32.IsProcessRunning("Antigravity");
-                lines.Add("[PASS] Win32.IsProcessRunning checked (Antigravity=" + agyRunning + ")");
+                bool agyRunning = Win32.IsTargetProcessRunning("", "");
+                lines.Add("[PASS] Win32.IsTargetProcessRunning checked (Antigravity=" + agyRunning + ")");
 
                 string dir = Path.GetDirectoryName(logPath);
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);

@@ -1,0 +1,9 @@
+backup_shortcuts/
+dist/
+*.log
+*.tmp
+.vs/
+bin/
+obj/
+Thumbs.db
+.DS_Store

@@ -33,6 +33,7 @@ namespace AgySeasonsOverlay
         private bool _isDesktopMode;
         private DateTime _lastRenderUtc = DateTime.UtcNow;
         private string _lastStatusText = "";
+        private string _lastCustomProcessName = "";
 
         public bool IsTrackingStarted
         {
@@ -56,6 +57,7 @@ namespace AgySeasonsOverlay
         {
             _config = config;
             _launchedWithAgy = launchedWithAgy;
+            _lastCustomProcessName = (_config.CustomProcessName ?? "").Trim();
             _selfPid = Process.GetCurrentProcess().Id;
             _canvas = new SeasonCanvas();
 
@@ -113,13 +115,23 @@ namespace AgySeasonsOverlay
 
         public void ApplyConfig()
         {
+            string nextCustom = (_config.CustomProcessName ?? "").Trim();
+            if (!string.Equals(nextCustom, _lastCustomProcessName, StringComparison.OrdinalIgnoreCase))
+            {
+                _lastCustomProcessName = nextCustom;
+                _currentTargetHwnd = IntPtr.Zero;
+                _lastFullScanUtc = DateTime.MinValue;
+                _lastPxWidth = -1;
+                _currentTargetLabel = string.IsNullOrEmpty(nextCustom) ? "Antigravity" : nextCustom;
+            }
+
             _canvas.Configure(
                 _config.ResolveSeason(),
                 _config.GetParticleCount(),
                 _config.GetOpacityValue(),
                 _config.BottomFrost);
 
-            if (IsLoaded)
+            if (_trackingStarted)
             {
                 UpdateTracking();
             }

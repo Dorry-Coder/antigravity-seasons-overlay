@@ -22,6 +22,16 @@ enum Diagnostics {
                 throw NSError(domain: "SelfTest", code: 2, userInfo: [NSLocalizedDescriptionKey: "Normalize failed"])
             }
 
+            var caseCfg = AppConfig()
+            caseCfg.Season = "Spring"
+            caseCfg.Density = "MEDIUM"
+            caseCfg.Opacity = "High"
+            caseCfg.CoverageMode = "FULL"
+            caseCfg.normalize()
+            guard caseCfg.Season == "spring", caseCfg.Density == "medium", caseCfg.Opacity == "high", caseCfg.CoverageMode == "full" else {
+                throw NSError(domain: "SelfTest", code: 9, userInfo: [NSLocalizedDescriptionKey: "Normalize did not lowercase valid enum values"])
+            }
+
             var cfg = AppConfig()
             cfg.Season = "spring"
             cfg.Density = "high"

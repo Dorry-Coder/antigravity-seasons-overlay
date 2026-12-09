@@ -107,22 +107,18 @@ namespace AgySeasonsOverlay
 
         public void Normalize()
         {
-            if (Season != "winter" && Season != "spring" && Season != "summer" && Season != "autumn" && Season != "auto")
-            {
-                Season = "auto";
-            }
-            if (Density != "low" && Density != "medium" && Density != "high")
-            {
-                Density = "high";
-            }
-            if (Opacity != "low" && Opacity != "medium" && Opacity != "high")
-            {
-                Opacity = "medium";
-            }
-            if (CoverageMode != "chat" && CoverageMode != "full" && CoverageMode != "desktop")
-            {
-                CoverageMode = "chat";
-            }
+            string s = (Season ?? "").ToLowerInvariant();
+            Season = (s == "winter" || s == "spring" || s == "summer" || s == "autumn" || s == "auto") ? s : "auto";
+
+            string d = (Density ?? "").ToLowerInvariant();
+            Density = (d == "low" || d == "medium" || d == "high") ? d : "high";
+
+            string o = (Opacity ?? "").ToLowerInvariant();
+            Opacity = (o == "low" || o == "medium" || o == "high") ? o : "medium";
+
+            string cov = (CoverageMode ?? "").ToLowerInvariant();
+            CoverageMode = (cov == "chat" || cov == "full" || cov == "desktop") ? cov : "chat";
+
             if (CustomProcessName == null)
             {
                 CustomProcessName = "";

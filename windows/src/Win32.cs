@@ -360,6 +360,7 @@ namespace AgySeasonsOverlay
 
             Dictionary<int, string> procCache = new Dictionary<int, string>();
             TargetWindowInfo bestMatch = null;
+            long bestArea = 0;
             bool hasCustom = !string.IsNullOrEmpty(customProcessName);
 
             EnumWindows(delegate(IntPtr hwnd, IntPtr lParam)
@@ -402,12 +403,15 @@ namespace AgySeasonsOverlay
                 {
                     return true;
                 }
-                if ((rect.Right - rect.Left) < 220 || (rect.Bottom - rect.Top) < 160)
+                int w = rect.Right - rect.Left;
+                int h = rect.Bottom - rect.Top;
+                if (w < 220 || h < 160)
                 {
                     return true;
                 }
 
                 bool isActive = (pid == fgPid);
+                long area = (long)w * (long)h;
                 TargetWindowInfo candidate = new TargetWindowInfo
                 {
                     Hwnd = hwnd,
@@ -421,14 +425,25 @@ namespace AgySeasonsOverlay
                 if (bestMatch == null)
                 {
                     bestMatch = candidate;
-                }
-                else if (candidate.IsActive && !bestMatch.IsActive)
-                {
-                    bestMatch = candidate;
+                    bestArea = area;
                 }
                 else if (candidate.Hwnd == fgHwnd)
                 {
                     bestMatch = candidate;
+                    bestArea = area;
+                }
+                else if (bestMatch.Hwnd != fgHwnd)
+                {
+                    if (candidate.IsActive && !bestMatch.IsActive)
+                    {
+                        bestMatch = candidate;
+                        bestArea = area;
+                    }
+                    else if (candidate.IsActive == bestMatch.IsActive && area > bestArea)
+                    {
+                        bestMatch = candidate;
+                        bestArea = area;
+                    }
                 }
 
                 if (candidate.Hwnd == fgHwnd)

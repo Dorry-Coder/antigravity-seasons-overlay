@@ -31,6 +31,17 @@ namespace AgySeasonsOverlay
                     throw new Exception("Normalize did not fall back to Season=auto and Density=high");
                 }
 
+                AppConfig caseCfg = new AppConfig();
+                caseCfg.Season = "Spring";
+                caseCfg.Density = "MEDIUM";
+                caseCfg.Opacity = "High";
+                caseCfg.CoverageMode = "FULL";
+                caseCfg.Normalize();
+                if (caseCfg.Season != "spring" || caseCfg.Density != "medium" || caseCfg.Opacity != "high" || caseCfg.CoverageMode != "full")
+                {
+                    throw new Exception("Normalize did not lowercase valid enum values");
+                }
+
                 AppConfig cfg = new AppConfig();
                 cfg.Season = "spring";
                 cfg.Density = "high";

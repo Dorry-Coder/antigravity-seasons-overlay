@@ -95,6 +95,14 @@ final class OverlayController {
     }
 
     func applyConfig(_ nextConfig: AppConfig) {
+        let prevCustom = self.config.CustomProcessName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let nextCustom = nextConfig.CustomProcessName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if prevCustom.caseInsensitiveCompare(nextCustom) != .orderedSame {
+            currentTargetWindowNumber = 0
+            lastFullScanDate = Date.distantPast
+            lastOrderedTargetWindowNumber = 0
+            currentTargetOwner = nextCustom.isEmpty ? "Antigravity" : nextCustom
+        }
         self.config = nextConfig
         engine.configure(
             season: config.resolveSeason(),
@@ -154,14 +162,19 @@ final class OverlayController {
 
         if config.CoverageMode.caseInsensitiveCompare("desktop") == .orderedSame {
             currentTargetWindowNumber = 0
+            lastOrderedTargetWindowNumber = 0
             let screenFrame = (NSScreen.screens.first ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
-            if lastDesktopMode != true {
+            let enteredDesktop = (lastDesktopMode != true)
+            if enteredDesktop {
                 window.level = .floating
                 window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
                 lastDesktopMode = true
             }
             applyFrameIfChanged(screenFrame)
             setOverlayActive(true, status: "已覆盖整个屏幕", isDesktop: true)
+            if enteredDesktop {
+                window.orderFrontRegardless()
+            }
             return
         }
 

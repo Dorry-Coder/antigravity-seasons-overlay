@@ -1,0 +1,50 @@
+name: Cross-Platform Build & Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  windows-build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Windows Overlay
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Run Windows Self-Test & Render Smoke
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "./dist/agy-seasons-overlay.exe"
+          $p1 = Start-Process -FilePath $exe -ArgumentList "--self-test=$PWD\win_self_test.log" -Wait -PassThru
+          if ($p1.ExitCode -ne 0) { throw "Windows self-test failed: $($p1.ExitCode)" }
+          Get-Content "$PWD\win_self_test.log" -Encoding UTF8
+
+          $p2 = Start-Process -FilePath $exe -ArgumentList "--render-smoke=$PWD\win_smoke" -Wait -PassThru
+          if ($p2.ExitCode -ne 0) { throw "Windows render-smoke failed: $($p2.ExitCode)" }
+          Get-Content "$PWD\win_smoke\smoke.log" -Encoding UTF8
+
+  macos-build-and-test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build macOS Overlay
+        run: |
+          chmod +x macos/*.sh
+          ./macos/build.sh
+
+      - name: Run macOS Self-Test & Render Smoke
+        run: |
+          BIN="./macos/dist/AntigravitySeasonsOverlay.app/Contents/MacOS/AntigravitySeasonsOverlay"
+          "$BIN" --self-test="$PWD/mac_self_test.log"
+          cat "$PWD/mac_self_test.log"
+
+          "$BIN" --render-smoke="$PWD/mac_smoke"
+          cat "$PWD/mac_smoke/smoke.log"
+          ls -lh "$PWD/mac_smoke"

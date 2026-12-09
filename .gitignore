@@ -1,5 +1,6 @@
 backup_shortcuts/
 dist/
+macos/dist/
 *.log
 *.tmp
 .vs/
